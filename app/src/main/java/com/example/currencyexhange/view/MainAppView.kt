@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,19 +29,42 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.currencyexhange.components.RotatingButton
+import com.example.currencyexhange.services.ExchangeService
+import com.example.currencyexhange.services.response.ExchangeRate
 
 @Composable
 fun MainAppView() {
-    var text by remember { mutableStateOf("") }
-    val currencies = listOf("PLN", "EUR", "GBP", "USD", "CHF","PLN", "EUR", "GBP", "USD", "CHF")
+    val exchangeService: ExchangeService = ExchangeService()
+    var rates by remember { mutableStateOf<List<ExchangeRate>?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
 
-    var selectedCurrencyUpper by remember { mutableStateOf(currencies[0]) }
-    var selectedCurrencyLower by remember { mutableStateOf(currencies[1]) }
+    var exchangeValueUpper by remember { mutableStateOf("") }
+    var exchangeValueLower by remember { mutableStateOf("") }
+
+    var selectedCurrencyUpper by remember { mutableStateOf("") }
+    var selectedCurrencyLower by remember { mutableStateOf("") }
 
     var expandedUpper by remember { mutableStateOf(false) }
     var expandedLower by remember { mutableStateOf(false) }
 
     var exchangeDirectionDown = remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        try {
+            rates = exchangeService.fetchExchangeRates().rates
+        } catch (e: Exception) {
+            rates = emptyList()
+        } finally {
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(rates) {
+        rates?.let { list ->
+            if (list.isNotEmpty() && selectedCurrencyUpper.isEmpty()) selectedCurrencyUpper = list[0].code
+            if (list.size > 1 && selectedCurrencyLower.isEmpty()) selectedCurrencyLower = list[0].code
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -52,7 +76,7 @@ fun MainAppView() {
             ),
         contentAlignment = Alignment.Center
     ) {
-        Card (
+        Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
@@ -60,82 +84,89 @@ fun MainAppView() {
                 modifier = Modifier.padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column (
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row (
-                        verticalAlignment = Alignment.CenterVertically
+                if (isLoading) {
+                    Text(text = "Loading exchange rates...")
+                } else if (rates.isNullOrEmpty()) {
+                    Text("No rates available")
+                } else {
+                    Column (
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it},
-                            modifier = Modifier
-                                .width(200.dp)
-                                .padding(12.dp)
-                        )
-                        Box() {
-                            Button(
-                                onClick = {expandedUpper = !expandedUpper},
+                        val safeRates = rates!!
+                        Row (
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = exchangeValueUpper,
+                                onValueChange = { exchangeValueUpper = it},
                                 modifier = Modifier
+                                    .width(200.dp)
                                     .padding(12.dp)
-                            ) {
-                                Text(text = selectedCurrencyUpper)
-                            }
-                            DropdownMenu(
-                                expanded = expandedUpper,
-                                onDismissRequest = {expandedUpper = false},
-                                modifier = Modifier
-                                    .heightIn(max = 250.dp)
-                                    .wrapContentWidth()
-                            ) {
-                                currencies.forEach { item ->
-                                    DropdownMenuItem(
-                                        onClick = {
-                                            selectedCurrencyUpper = item
-                                            expandedUpper = false
-                                        },
-                                        text = {Text(item)}
-                                    )
+                            )
+                            Box() {
+                                Button(
+                                    onClick = {expandedUpper = !expandedUpper},
+                                    modifier = Modifier
+                                        .padding(12.dp)
+                                ) {
+                                    Text(text = selectedCurrencyUpper)
+                                }
+                                DropdownMenu(
+                                    expanded = expandedUpper,
+                                    onDismissRequest = {expandedUpper = false},
+                                    modifier = Modifier
+                                        .heightIn(max = 250.dp)
+                                        .wrapContentWidth()
+                                ) {
+                                    safeRates.forEach { item ->
+                                        DropdownMenuItem(
+                                            onClick = {
+                                                selectedCurrencyUpper = item.code
+                                                expandedUpper = false
+                                            },
+                                            text = {Text(item.code)}
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    RotatingButton(exchangeDirectionDown)
+                        RotatingButton(exchangeDirectionDown)
 
-                    Row (
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it},
-                            modifier = Modifier
-                                .width(200.dp)
-                                .padding(12.dp)
-                        )
-                        Box() {
-                            Button(
-                                onClick = {expandedLower = !expandedLower},
+                        Row (
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = exchangeValueLower,
+                                onValueChange = { exchangeValueLower = it},
                                 modifier = Modifier
+                                    .width(200.dp)
                                     .padding(12.dp)
-                            ) {
-                                Text(text = selectedCurrencyLower)
-                            }
-                            DropdownMenu(
-                                expanded = expandedLower,
-                                onDismissRequest = {expandedLower = false},
-                                modifier = Modifier
-                                    .heightIn(max = 250.dp)
-                                    .wrapContentWidth()
-                            ) {
-                                currencies.forEach { item ->
-                                    DropdownMenuItem(
-                                        onClick = {
-                                            selectedCurrencyLower = item
-                                            expandedLower = false
-                                        },
-                                        text = {Text(item)}
-                                    )
+                            )
+                            Box() {
+                                Button(
+                                    onClick = {expandedLower = !expandedLower},
+                                    modifier = Modifier
+                                        .padding(12.dp)
+                                ) {
+                                    Text(text = selectedCurrencyLower)
+                                }
+                                DropdownMenu(
+                                    expanded = expandedLower,
+                                    onDismissRequest = {expandedLower = false},
+                                    modifier = Modifier
+                                        .heightIn(max = 250.dp)
+                                        .wrapContentWidth()
+                                ) {
+                                    safeRates.forEach { item ->
+                                        DropdownMenuItem(
+                                            onClick = {
+                                                selectedCurrencyLower = item.code
+                                                expandedLower = false
+                                            },
+                                            text = {Text(item.code)}
+                                        )
+                                    }
                                 }
                             }
                         }
