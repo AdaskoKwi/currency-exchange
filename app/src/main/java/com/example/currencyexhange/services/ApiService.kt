@@ -5,5 +5,5 @@ import retrofit2.http.GET
 
 interface ApiService {
     @GET("exchangerates/tables/A")
-    suspend fun getExchangeRates(): ApiResponse
+    suspend fun getExchangeRates(): List<ApiResponse>
 }

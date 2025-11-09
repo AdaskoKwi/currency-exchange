@@ -1,5 +1,6 @@
 package com.example.currencyexhange.view
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.currencyexhange.components.RotatingButton
 import com.example.currencyexhange.services.ExchangeService
@@ -35,14 +38,17 @@ import com.example.currencyexhange.services.response.ExchangeRate
 @Composable
 fun MainAppView() {
     val exchangeService: ExchangeService = ExchangeService()
-    var rates by remember { mutableStateOf<List<ExchangeRate>?>(null) }
+
+    var immutableRatesFromApi by remember { mutableStateOf<List<ExchangeRate>?>(null) }
+    var plnRate = ExchangeRate("polski złoty", "PLN", 1.000)
+
     var isLoading by remember { mutableStateOf(true) }
 
     var exchangeValueUpper by remember { mutableStateOf("") }
     var exchangeValueLower by remember { mutableStateOf("") }
 
-    var selectedCurrencyUpper by remember { mutableStateOf("") }
-    var selectedCurrencyLower by remember { mutableStateOf("") }
+    var selectedCurrencyUpper by remember { mutableStateOf<ExchangeRate?>(null) }
+    var selectedCurrencyLower by remember { mutableStateOf<ExchangeRate?>(null) }
 
     var expandedUpper by remember { mutableStateOf(false) }
     var expandedLower by remember { mutableStateOf(false) }
@@ -51,18 +57,19 @@ fun MainAppView() {
 
     LaunchedEffect(Unit) {
         try {
-            rates = exchangeService.fetchExchangeRates().rates
+            immutableRatesFromApi = exchangeService.fetchExchangeRates().first().rates
+            Log.d("EXCHANGERATEAPI", "Pobrano ${immutableRatesFromApi!!.size} walut")
         } catch (e: Exception) {
-            rates = emptyList()
+            immutableRatesFromApi = emptyList()
         } finally {
             isLoading = false
         }
     }
-
-    LaunchedEffect(rates) {
-        rates?.let { list ->
-            if (list.isNotEmpty() && selectedCurrencyUpper.isEmpty()) selectedCurrencyUpper = list[0].code
-            if (list.size > 1 && selectedCurrencyLower.isEmpty()) selectedCurrencyLower = list[0].code
+    LaunchedEffect(immutableRatesFromApi) {
+        immutableRatesFromApi?.let { list ->
+            if (list.isNotEmpty() && selectedCurrencyUpper == null) selectedCurrencyUpper =
+                list.first()
+            if (list.size > 1 && selectedCurrencyLower == null) selectedCurrencyLower = list.get(1)
         }
     }
 
@@ -86,13 +93,16 @@ fun MainAppView() {
             ) {
                 if (isLoading) {
                     Text(text = "Loading exchange rates...")
-                } else if (rates.isNullOrEmpty()) {
+                } else if (immutableRatesFromApi.isNullOrEmpty()) {
                     Text("No rates available")
                 } else {
                     Column (
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        val safeRates = rates!!
+                        val safeRates = immutableRatesFromApi!!.toMutableList()
+                        safeRates.add(plnRate)
+                        selectedCurrencyUpper = safeRates.last()
+
                         Row (
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -101,7 +111,10 @@ fun MainAppView() {
                                 onValueChange = { exchangeValueUpper = it},
                                 modifier = Modifier
                                     .width(200.dp)
-                                    .padding(12.dp)
+                                    .padding(12.dp),
+                                keyboardOptions = KeyboardOptions.Default.copy(
+                                    keyboardType = KeyboardType.Number
+                                )
                             )
                             Box() {
                                 Button(
@@ -109,7 +122,7 @@ fun MainAppView() {
                                     modifier = Modifier
                                         .padding(12.dp)
                                 ) {
-                                    Text(text = selectedCurrencyUpper)
+                                    Text(text = selectedCurrencyUpper?.code ?: "---")
                                 }
                                 DropdownMenu(
                                     expanded = expandedUpper,
@@ -121,7 +134,7 @@ fun MainAppView() {
                                     safeRates.forEach { item ->
                                         DropdownMenuItem(
                                             onClick = {
-                                                selectedCurrencyUpper = item.code
+                                                selectedCurrencyUpper = item
                                                 expandedUpper = false
                                             },
                                             text = {Text(item.code)}
@@ -141,7 +154,10 @@ fun MainAppView() {
                                 onValueChange = { exchangeValueLower = it},
                                 modifier = Modifier
                                     .width(200.dp)
-                                    .padding(12.dp)
+                                    .padding(12.dp),
+                                keyboardOptions = KeyboardOptions.Default.copy(
+                                    keyboardType = KeyboardType.Number
+                                )
                             )
                             Box() {
                                 Button(
@@ -149,7 +165,7 @@ fun MainAppView() {
                                     modifier = Modifier
                                         .padding(12.dp)
                                 ) {
-                                    Text(text = selectedCurrencyLower)
+                                    Text(text = selectedCurrencyLower?.code ?: "---")
                                 }
                                 DropdownMenu(
                                     expanded = expandedLower,
@@ -161,7 +177,7 @@ fun MainAppView() {
                                     safeRates.forEach { item ->
                                         DropdownMenuItem(
                                             onClick = {
-                                                selectedCurrencyLower = item.code
+                                                selectedCurrencyLower = item
                                                 expandedLower = false
                                             },
                                             text = {Text(item.code)}
